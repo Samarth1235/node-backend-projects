@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat App</title>
+</head>
+<body>
+  <div id="user-list">
+    <h3>Online Users</h3>
+    <ul id="users"></ul>
+  </div>
+
+  <div id="chat"></div>
+
+  <form id="message-form">
+    <input
+      type="text"
+      id="message-input"
+      placeholder="Enter your message"
+      required
+    />
+    <button type="submit">Send</button>
+  </form>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+
+    const chat = document.getElementById("chat");
+    const userList = document.getElementById("users");
+    const messageForm = document.getElementById("message-form");
+    const messageInput = document.getElementById("message-input");
+
+    // ✅ FIX 1: Keep asking until username is valid
+    let userName = null;
+    while (!userName) {
+      userName = prompt("Enter your username:");
+      if (userName) userName = userName.trim();
+    }
+
+    // send join event to server
+    socket.emit("join", userName);
+
+    // ✅ FIX 2: Update title for user clarity
+    document.title = `Chat - ${userName}`;
+
+    // show when a user joins
+    socket.on("userJoined", (user) => {
+      addMessage(`${user} has joined the chat`);
+    });
+
+    // ✅ FIX 3: Properly update user list
+    socket.on("userList", (users) => {
+      userList.innerHTML = users.map((user) => `<li>${user}</li>`).join("");
+    });
+
+    // show chat messages
+    socket.on("chatMessage", (message) => {
+      // ✅ FIX 4: message object now always has userName and text
+      addMessage(`${message.userName}: ${message.text}`);
+    });
+
+    // show when user leaves
+    socket.on("userLeft", (user) => {
+      addMessage(`${user} has left the chat`);
+    });
+
+    // handle message sending
+    messageForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+
+      const extractMessageText = messageInput.value.trim();
+      if (extractMessageText) {
+        // send message with username
+        socket.emit("chatMessage", {
+          userName,
+          text: extractMessageText,
+        });
+
+        messageInput.value = "";
+      }
+    });
+
+    // helper to add messages to chat
+    function addMessage(input) {
+      const messageElement = document.createElement("div");
+      messageElement.textContent = input;
+      chat.appendChild(messageElement);
+      chat.scrollTop = chat.scrollHeight;
+    }
+  </script>
+</body>
+</html>
